@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+managed_components/
+sdkconfig.esp32s3
+sdkconfig.esp32s3.old
+/model/
+/*.zip
+*.bin
+*.elf
