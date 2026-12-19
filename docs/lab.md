@@ -17,10 +17,13 @@ Direct 3.3 V I²S input replaces the Box Lite codec and its two-microphone front
 
 ## Verification
 
+The repository pins Espressif 32 platform 6.13.0 with ESP-IDF 5.5.3. Verification used PlatformIO Core 6.2.0.
+
 | Check | Result |
 | --- | --- |
 | Firmware build and flash | Passed on the connected ESP32-S3 using the local Edge Impulse deployment. |
-| Host unit tests | Three passed. Checks cover PCM conversion, near-zero signal rejection, and the cry-versus-noise decision. |
+| Host unit tests (`pio test -e native`) | Three passed locally and in GitHub Actions. Checks cover PCM conversion, near-zero signal rejection, and the cry-versus-noise decision. |
+| Board unit tests (`pio test`) | The same three tests passed on the connected ESP32-S3 over native USB. |
 | Static analysis | Cppcheck reported zero defects in the application source. |
 | Studio held-out test, float32 | 173/186 correct (93.01%). Crying 46/54 and noise 127/132. |
 | Exported model on Windows, int8 | 175/186 correct (94.09%). Crying 47/54 and noise 128/132. |
