@@ -30,7 +30,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     EI_PORTING_ESPRESSIF=1 EIDSP_USE_ESP_DSP=0 EI_CLASSIFIER_TFLITE_ENABLE_ESP_NN=0)
 target_compile_options(${COMPONENT_LIB} PRIVATE -O3)
 set_source_files_properties(AppAudio.cpp PROPERTIES
-    COMPILE_OPTIONS "-fno-strict-aliasing;-Wno-error=maybe-uninitialized")
+    COMPILE_OPTIONS "-fno-strict-aliasing;-Wno-error=maybe-uninitialized;-Wno-error=missing-field-initializers")
 # Older Edge Impulse exports use the pre-ESP-IDF 5 FreeRTOS tick macro.
 set_source_files_properties("${sdk}/porting/espressif/ei_classifier_porting.cpp" PROPERTIES
     COMPILE_DEFINITIONS "portTICK_RATE_MS=portTICK_PERIOD_MS")

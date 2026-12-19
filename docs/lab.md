@@ -21,7 +21,7 @@ The repository pins Espressif 32 platform 6.13.0 with ESP-IDF 5.5.3. Verificatio
 
 | Check | Result |
 | --- | --- |
-| Firmware build and flash | Passed on the connected ESP32-S3 using the local Edge Impulse deployment. |
+| Firmware build (`pio run`) and flash | Built from a fresh clone after importing the Edge Impulse deployment. Flashed and booted on the connected ESP32-S3. |
 | Host unit tests (`pio test -e native`) | Three passed locally and in GitHub Actions. Checks cover PCM conversion, near-zero signal rejection, and the cry-versus-noise decision. |
 | Board unit tests (`pio test`) | The same three tests passed on the connected ESP32-S3 over native USB. |
 | Static analysis | Cppcheck reported zero defects in the application source. |
@@ -32,6 +32,17 @@ The repository pins Espressif 32 platform 6.13.0 with ESP-IDF 5.5.3. Verificatio
 | Acoustic and cloud tests | Speaker playback produced zeros in both I²S slots. A working mic signal is required to verify live detection. RainMaker phone alerts and Alexa routines still need end-to-end verification. |
 
 Studio used its uncertainty rule. The Windows and ESP32-S3 tests used the highest-score rule from the chapter. [Public hold-out dataset](https://studio.edgeimpulse.com/public/92154/latest/acquisition/testing)
+
+### Espressif 32 platform 7.1.3
+
+A separate build passed with Espressif 32 platform 7.1.3, ESP-IDF 6.1.0, and the Xtensa 15.2.0 compiler. The Windows download for the RISC-V 15.2.0 package stalled, so the build used the cached 14.2.0 RISC-V package. To reproduce this configuration, change these two settings in `[env:esp32s3]` in a separate checkout, then run `pio run` after importing the Edge Impulse deployment.
+
+```ini
+platform = espressif32@7.1.3
+platform_packages = platformio/toolchain-riscv32-esp@14.2.0+20251107
+```
+
+Board tests and flashing used the repository's pinned Espressif 32 platform 6.13.0.
 
 ## Lab demonstration
 
