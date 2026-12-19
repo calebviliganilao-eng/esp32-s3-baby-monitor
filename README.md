@@ -83,3 +83,5 @@ An edge machine learning (TinyML) baby-cry detector built with **ESP32-S3-Box Li
 1. Play a baby-crying audio clip near the **ESP32-S3-Box Lite** microphones.
 2. Confirm the crying event is logged on the serial console and a **push notification** appears on your phone (and under **Settings → Notifications** in the RainMaker app).
 3. Observe the periodic **`app-mem`** logs every 5 seconds to verify stable internal and SPIRAM heap usage.
+
+---
