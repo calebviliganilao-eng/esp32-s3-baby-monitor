@@ -1,74 +1,85 @@
-# ESP32-S3 Baby Monitor
+# Baby Monitor — ESP32-S3, Edge Impulse & ESP RainMaker
 
-The ESP32-S3 classifies one-second audio windows at 16 kHz using an Edge Impulse model. It reports cry state changes to ESP RainMaker, raises a phone alert when crying starts, and prints memory use every five seconds. Audio stays on the board.
+An edge machine learning (TinyML) baby-cry detector built with **ESP32-S3-Box Lite**, **ESP-SkaiNet**, **Edge Impulse**, and **ESP RainMaker**. It continuously captures audio using the devkit's dual microphones, runs real-time `int8` quantized inference on-device using external **PSRAM (SPIRAM)**, sends push alerts to your phone via **ESP RainMaker**, and integrates with **Amazon Alexa**.
 
-This is a cry-detection prototype. Use direct supervision or a reliable baby monitor for safety.
+> For detailed architecture, Edge Impulse model export steps, SPIRAM/memory optimization, C++ APIs, runtime heap stats, and troubleshooting, see [Documentation](docs/DOCUMENTATION.md).
 
-## Documentation
+---
 
-- [Chapter 12 requirements, implementation, and verification](docs/lab.md)
-- [Wire the six-pin microphone](#wire-the-six-pin-i2s-microphone)
-- [Get the Edge Impulse deployment](#get-the-edge-impulse-deployment)
-- [Build and test](#build-and-test)
-- [Connect ESP RainMaker and Alexa](#connect-esp-rainmaker-and-alexa)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
+## Features
 
-## Wire the six-pin I2S microphone
+- **On-Device Baby-Cry Detection:** Uses **ESP-SkaiNet** Audio Front-End (`ESP_AFE_VC_HANDLE`) with the built-in dual microphones and an **Edge Impulse** C++ SDK model (`crying` vs. `noise`).
+- **PSRAM Memory Optimization:** Places large audio/feature buffers and static FreeRTOS task stacks in **8 MB Octal PSRAM (SPIRAM)** to preserve internal RAM.
+- **Cloud Alerts & Notifications:** Connects to **ESP RainMaker** as a `Cry sensor` device (`esp.device.sensor`) and raises mobile push alerts (`esp_rmaker_raise_alert("crying")`) when a cry is detected.
+- **Runtime Heap Monitoring:** Logs internal and SPIRAM heap usage every 5 seconds via `AppMem`.
+- **Alexa Integration:** Compatible with Amazon Alexa routines through ESP RainMaker Voice Services.
 
-Disconnect USB before wiring. This pinout assumes a 3.3 V INMP441-style microphone and a carrier with GPIO4, GPIO5, and GPIO6 available.
+---
 
-| Microphone | ESP32-S3 |
-| --- | --- |
-| SCK | GPIO4 |
-| WS | GPIO5 |
-| SD | GPIO6 |
-| L/R | GND (left slot) |
-| VDD | 3V3 |
-| GRD or GND | GND |
+## Hardware & Software Requirements
 
-The pin definitions are in [include/AudioFormat.hpp](include/AudioFormat.hpp). The microphone uses Philips I²S with two 32-bit slots. Firmware takes the upper 16 bits of the left slot. For an INMP441 breakout without an SD pull-down, use 100 kΩ from SD to GND per its datasheet.
+### Hardware
+- **1× ESP32-S3-Box Lite** (uses the 2 integrated microphones — no external sensors required)
 
-The firmware skips audio windows spanning fewer than 16 PCM counts to prevent false alerts from a flat or disconnected microphone input. **Microphone signal too low** in the serial monitor means that window was skipped.
+### Software & Platforms
+- **ESP-IDF** command-line tools (`idf.py`)
+- **Edge Impulse** account (to clone/export the `baby-cry-detector` C++ library)
+- **ESP RainMaker** mobile app (iOS / Android)
+- **Amazon Alexa** mobile app (iOS / Android, optional)
+- Reference repository: `https://github.com/PacktPublishing/Developing-IoT-Projects-with-ESP32-2nd-edition/tree/main/ch12/baby_monitor`
 
-The PlatformIO board profile is ESP32-S3 DevKitC-1 with 16 MB flash. The firmware uses internal RAM because the connected board crashed during the PSRAM startup test. The factory app uses the chapter's 2 MB partition. [Espressif pinout](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html) · [INMP441 datasheet](https://invensense.tdk.com/wp-content/uploads/2015/02/INMP441.pdf#page=11)
+---
 
-## Get the Edge Impulse deployment
+## Repository Structure
 
-1. Clone the chapter's [public baby-cry detector](https://studio.edgeimpulse.com/public/92154/latest) in Edge Impulse Studio. The labels are `crying` and `noise`.
-2. In Studio, choose **Espressif ESP-EYE** as the performance target. Run **Model testing → Classify all** on the held-out set. In **Deployment**, build as **C++ library**, **EON Compiler**, **Quantized (int8)**.
-3. From the repository root, extract your deployment archive with the following command.
-
-```console
-python -m zipfile -e "/path/to/your-edge-impulse-export.zip" model
+```text
+.
+├── README.md
+├── docs/
+│   └── DOCUMENTATION.md
+├── CMakeLists.txt            # Links ESP-SkaiNet, ESP RainMaker, ch9_common & EI port
+├── partitions.csv            # 2 MB factory app partition + NVS/fctry
+├── sdkconfig                 # Octal PSRAM, malloc threshold (1024B), static task ext mem
+├── edge-impulse-sdk/         # Extracted Edge Impulse SDK (with ESP32-S3 Box Lite port)
+├── model-parameters/         # Edge Impulse model parameters (crying / noise labels)
+├── tflite-model/             # Quantized (int8) EON-compiled TFLite model
+└── main/
+    ├── CMakeLists.txt
+    ├── main.cpp              # app_main entry point
+    ├── AppAudio.hpp          # ESP-SkaiNet AFE + Edge Impulse inference tasks
+    ├── AppRmaker.hpp         # RainMaker node, Cry sensor device & alerts
+    └── AppMem.hpp            # Periodic internal/SPIRAM heap monitor
 ```
 
-The build expects `model/edge-impulse-sdk/`, `model/model-parameters/`, and `model/tflite-model/`. Edge Impulse distributes the deployment under its own terms. Keep the archive and extracted files locally. [Edge Impulse developer terms](https://www.edgeimpulse.com/legal/terms-of-service)
+---
 
-## Build and test
+## Quick Start
 
-Install [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html) and run these from this folder. The project pins the Espressif platform version in [platformio.ini](platformio.ini).
-
-```console
-pio run
-pio test -e native
-pio check --fail-on-defect low --fail-on-defect medium --fail-on-defect high
+1. **Activate ESP-IDF:**
+   
+```bash
+   source ~/esp/esp-idf/export.sh
+   
 ```
-
-Native tests use a host C++ compiler such as MSYS2 GCC on Windows and run without the Edge Impulse archive. GitHub Actions runs them on each push and pull request.
-
-For the same tests on an ESP32-S3, close the serial monitor, connect the board's native USB port, and run the following. `pio test` temporarily flashes the test firmware. The upload command restores the baby monitor application.
-
-```console
-pio test
-pio run -t upload
-pio device monitor --baud 115200 --dtr 0 --rts 0
+2. **Prepare the Edge Impulse SDK:**
+   - Clone `mandymadongyi / Baby-cry-detector Mandy Madongyi` on [Edge Impulse](https://edgeimpulse.com/projects/), select target **Espressif ESP-EYE**, deploy as **C++ library** with **EON Compiler** + **Quantized (`int8`)** enabled, and extract into the project root.
+   - Replace `edge-impulse-sdk/porting/espressif` with the ESP32-S3-Box Lite port from the [reference repository](https://github.com/PacktPublishing/Developing-IoT-Projects-with-ESP32-2nd-edition/tree/main/ch12/baby_monitor/edge-impulse-sdk/porting/espressif).
+3. **Build, Flash & Monitor:**
+   
+```bash
+   idf.py erase-flash flash monitor
+   
 ```
+   *(If you hit config or provisioning issues, run `idf.py erase-flash fullclean flash monitor`.)*
+4. **Provision in ESP RainMaker:**
+   - Remove the devkit from the RainMaker app if it was previously registered.
+   - Scan the QR code printed in the serial monitor using **Add Device** in the **ESP RainMaker** app.
+   - Confirm **`Cry sensor`** appears on the dashboard.
 
-## Connect ESP RainMaker and Alexa
+---
 
-1. Sign in to ESP RainMaker on your phone. Turn on Bluetooth and connect your phone to 2.4 GHz Wi-Fi. Open the PlatformIO monitor on the ESP32-S3's native USB port and tap the board's RESET or EN button to display the provisioning QR.
-2. In RainMaker, tap **+** → **Scan QR code**. Scan the QR on the PC, select your 2.4 GHz network, and enter the Wi-Fi password on your phone.
-3. In the app, open **Cry sensor**. Play a baby-cry sample near the wired microphone and check **Baby crying**, the phone alert, and serial scores. Play background audio to check the clear state.
-4. For Alexa, enable the **ESP RainMaker** skill, link the same account, and discover devices. **Cry sensor** uses RainMaker's Alexa motion-sensor type. Use its detected state as a routine trigger. [RainMaker voice assistants](https://docs.rainmaker.espressif.com/docs/clouddev_section/firmware/fw_usage_guides/voice-assistant-usage/) · [Supported device types](https://docs.rainmaker.espressif.com/docs/clouddev_section/firmware/fw_usage_guides/custom-types-standard-types/)
+## Testing
 
-For a broken ESP board, open its entry in RainMaker, tap the settings gear, and tap **Remove Device**. If you replaced your phone, sign in with the same RainMaker account to access your devices from the new phone. [RainMaker device setup and removal](https://docs.rainmaker.espressif.com/docs/dev/phone-app/home-app/home-app-device-setup/)
+1. Play a baby-crying audio clip near the **ESP32-S3-Box Lite** microphones.
+2. Confirm the crying event is logged on the serial console and a **push notification** appears on your phone (and under **Settings → Notifications** in the RainMaker app).
+3. Observe the periodic **`app-mem`** logs every 5 seconds to verify stable internal and SPIRAM heap usage.
